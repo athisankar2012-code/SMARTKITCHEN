@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10251d">
+<title>SmartHome Grocery Manager</title>
+<style>
+:root{--bg:#f3f7f4;--ink:#17251e;--muted:#68776e;--green:#176b48;--green2:#dff3e7;--card:#fff;--line:#e2eae4;--red:#c0392b;--amber:#a76600}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(135deg,#10251d,#176b48);color:white;padding:24px 18px 26px;border-radius:0 0 24px 24px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:800;font-size:21px}.tag{font-size:12px;opacity:.8;margin-top:4px}
+main{max-width:900px;margin:auto;padding:16px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:-8px}
+.stat,.panel,.product{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 3px 12px #14251a0a}
+.stat strong{display:block;font-size:24px}.stat span{font-size:12px;color:var(--muted)}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:16px 0}
+button{border:0;border-radius:12px;padding:12px 14px;font-weight:700;font-size:14px;cursor:pointer;background:var(--green);color:white}
+button.secondary{background:var(--green2);color:var(--green)}button.danger{background:#fde9e7;color:var(--red)}button:disabled{opacity:.45}
+h2{font-size:18px;margin:8px 0 12px}.panel{margin:14px 0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:white;font:inherit;color:var(--ink);min-width:0}
+label{display:block;font-size:12px;color:var(--muted);margin:9px 0 5px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.full{grid-column:1/-1}.muted{color:var(--muted);font-size:13px}.product-list{display:grid;gap:9px}
+.product{display:flex;justify-content:space-between;gap:10px;align-items:center}.product h3{font-size:15px;margin:0 0 4px}.product p{margin:0;color:var(--muted);font-size:12px}
+.pill{display:inline-block;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:700;margin-top:6px;background:var(--green2);color:var(--green)}
+.pill.low{background:#fff1d6;color:var(--amber)}.pill.out{background:#fde9e7;color:var(--red)}
+.product-actions{display:flex;gap:6px;flex-shrink:0}.product-actions button{padding:8px 10px;font-size:12px}
+.hidden{display:none!important}#video{width:100%;border-radius:12px;background:#101010;max-height:320px;object-fit:cover}
+.notice{padding:10px;border-radius:10px;background:#eef5f0;color:#385b47;font-size:13px;margin-top:10px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
+@media(max-width:480px){.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:21px}.product{align-items:flex-start}.product-actions{flex-direction:column}.formgrid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><div class="top"><div><div class="brand">🏡 SmartHome</div><div class="tag">Grocery Inventory Manager</div></div><div style="font-size:28px">🛒</div></div></header>
+<main>
+<section class="stats">
+ <div class="stat"><strong id="totalCount">0</strong><span>Products</span></div>
+ <div class="stat"><strong id="lowCount">0</strong><span>Low stock</span></div>
+ <div class="stat"><strong id="outCount">0</strong><span>Out of stock</span></div>
+</section>
+<div class="actions">
+ <button onclick="openScanner()">📷 Scan barcode</button>
+ <button class="secondary" onclick="newProduct()">＋ Add product</button>
+</div>
+<section id="scannerPanel" class="panel hidden">
+ <div class="row" style="justify-content:space-between"><h2>Scan a product</h2><button class="danger" onclick="stopScanner()">Close</button></div>
+ <video id="video" playsinline muted></video>
+ <div class="row" style="margin-top:10px"><button class="secondary" onclick="toggleTorch()">🔦 Torch</button><span id="scanStatus" class="muted">Allow camera access to scan a barcode.</span></div>
+ <div class="notice">Point your camera at a barcode. The barcode number will be added to the product form. Product names are not automatically looked up; enter or edit the name after scanning.</div>
+</section>
+<section id="formPanel" class="panel hidden">
+ <h2 id="formTitle">Add product</h2>
+ <form id="productForm">
+ <div class="formgrid">
+  <div class="full"><label>Product name</label><input id="name" required placeholder="e.g. Rice"></div>
+  <div><label>Quantity</label><input id="qty" type="number" min="0" step="any" required placeholder="3"></div>
+  <div><label>Unit</label><select id="unit"><option>Packets</option><option>Pieces</option><option>Kg</option><option>Grams</option><option>Litres</option><option>Bottles</option><option>Boxes</option><option>Dozens</option></select></div>
+  <div><label>Price per unit (₹)</label><input id="price" type="number" min="0" step="0.01" required placeholder="250"></div>
+  <div><label>Low-stock alert level</label><input id="threshold" type="number" min="0" step="any" value="2"></div>
+  <div class="full"><label>Expiry date (optional)</label><input id="expiry" type="date"></div>
+  <div class="full"><label>Barcode (optional)</label><input id="barcode" placeholder="Scanned barcode number"></div>
+ </div>
+ <div class="row" style="margin-top:14px"><button type="submit">Save product</button><button type="button" class="secondary" onclick="closeForm()">Cancel</button></div>
+ </form>
+</section>
+<section class="panel">
+ <div class="row" style="justify-content:space-between"><h2>Inventory</h2><span class="muted" id="inventorySub"></span></div>
+ <input id="search" placeholder="Search products..." oninput="render()">
+ <div id="products" class="product-list" style="margin-top:12px"></div>
+</section>
+<section class="panel">
+ <h2>Stock reports</h2>
+ <div class="row"><button class="secondary" onclick="shareReport('low')">Share low stock</button><button class="secondary" onclick="shareReport('out')">Share out of stock</button><button onclick="shareReport('all')">Share full report</button></div>
+ <p class="muted">WhatsApp opens with a ready-to-send message. You choose the contact or group.</p>
+</section>
+<footer>SmartHome Grocery Manager · Your inventory is saved in this browser on this device.</footer>
+</main>
+<script>
+const KEY='smarthome_grocery_inventory_v2';
+let items=[];let editingId=null;let stream=null;let detector=null;let scanLoop=false;let torchOn=false;let videoTrack=null;
+try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
+if(!items.length){items=[{id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name:'Rice',qty:3,unit:'Packets',price:250,threshold:2,expiry:'',barcode:''}];save()}
+function save(){localStorage.setItem(KEY,JSON.stringify(items));render()}
+function status(p){if(Number(p.qty)<=0)return 'out';if(Number(p.qty)<=Number(p.threshold))return 'low';return 'good'}
+function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
+function render(){
+ document.getElementById('totalCount').textContent=items.length;
+ document.getElementById('lowCount').textContent=items.filter(p=>status(p)==='low').length;
+ document.getElementById('outCount').textContent=items.filter(p=>status(p)==='out').length;
+ const q=document.getElementById('search').value.toLowerCase();
+ const list=items.filter(p=>(p.name+' '+(p.barcode||'')).toLowerCase().includes(q));
+ document.getElementById('inventorySub').textContent=list.length+' shown';
+ const el=document.getElementById('products');
+ if(!list.length){el.innerHTML='<p class="muted">No products found. Add a product to get started.</p>';return}
+ el.innerHTML=list.map(p=>{
+  const s=status(p),pill=s==='out'?'Out of stock':s==='low'?'Low stock':'In stock';
+  return `<article class="product"><div><h3>${esc(p.name)}</h3><p>${Number(p.qty)} ${esc(p.unit)} · ${money(p.price)} / unit</p><p>Stock value: ${money(Number(p.qty)*Number(p.price))}${p.expiry?' · Expiry: '+esc(p.expiry):''}</p>${p.barcode?'<p>Barcode: '+esc(p.barcode)+'</p>':''}<span class="pill ${s==='good'?'':s}">${pill}</span></div><div class="product-actions"><button class="secondary" onclick="editProduct('${p.id}')">Edit</button><button class="danger" onclick="removeProduct('${p.id}')">Delete</button></div></article>`;
+ }).join('');
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function newProduct(){editingId=null;document.getElementById('formTitle').textContent='Add product';document.getElementById('productForm').reset();document.getElementById('threshold').value=2;document.getElementById('formPanel').classList.remove('hidden');document.getElementById('formPanel').scrollIntoView({behavior:'smooth'})}
+function closeForm(){document.getElementById('formPanel').classList.add('hidden')}
+function editProduct(id){const p=items.find(x=>x.id===id);if(!p)return;editingId=id;document.getElementById('formTitle').textContent='Edit product';for(const k of ['name','qty','unit','price','threshold','expiry','barcode'])document.getElementById(k).value=p[k]??'';document.getElementById('formPanel').classList.remove('hidden');document.getElementById('formPanel').scrollIntoView({behavior:'smooth'})}
+document.getElementById('productForm').addEventListener('submit',e=>{e.preventDefault();const p={id:editingId||((crypto.randomUUID&&crypto.randomUUID())||String(Date.now())),name:document.getElementById('name').value.trim(),qty:Number(document.getElementById('qty').value),unit:document.getElementById('unit').value,price:Number(document.getElementById('price').value),threshold:Number(document.getElementById('threshold').value||0),expiry:document.getElementById('expiry').value,barcode:document.getElementById('barcode').value.trim()};if(editingId)items=items.map(x=>x.id===editingId?p:x);else items.push(p);closeForm();save()});
+function removeProduct(id){const p=items.find(x=>x.id===id);if(p&&confirm('Delete '+p.name+'?')){items=items.filter(x=>x.id!==id);save()}}
+function shareReport(type){
+ const chosen=items.filter(p=>type==='all'||(type==='low'?status(p)==='low':status(p)==='out'));
+ const title=type==='all'?'SmartHome inventory report':type==='low'?'SmartHome low-stock list':'SmartHome out-of-stock list';
+ const body=chosen.length?chosen.map(p=>`• ${p.name}: ${p.qty} ${p.unit} (₹${p.price} per unit)`).join('\n'):'No products in this category.';
+ const msg=`${title}\n\n${body}`;
+ location.href='https://wa.me/?text='+encodeURIComponent(msg);
+}
+async function openScanner(){
+ document.getElementById('scannerPanel').classList.remove('hidden');document.getElementById('scannerPanel').scrollIntoView({behavior:'smooth'});
+ const statusEl=document.getElementById('scanStatus');
+ if(!navigator.mediaDevices?.getUserMedia){statusEl.textContent='Camera access is unavailable in this browser or page context. Open this page over HTTPS or localhost.';return}
+ if(!('BarcodeDetector'in window)){statusEl.textContent='This Chrome version does not support built-in barcode scanning. Try an updated Chrome browser; manual entry is still available.';return}
+ try{
+  const supported=await BarcodeDetector.getSupportedFormats();
+  const formats=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','qr_code'].filter(f=>supported.includes(f));
+  detector=new BarcodeDetector({formats});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  const video=document.getElementById('video');video.srcObject=stream;await video.play();videoTrack=stream.getVideoTracks()[0];scanLoop=true;statusEl.textContent='Camera active. Hold a barcode in view.';
+  scanFrame();
+ }catch(err){statusEl.textContent='Could not start camera: '+err.message+'. Check camera permission and use HTTPS.'}
+}
+async function scanFrame(){
+ if(!scanLoop||!detector)return;
+ try{const codes=await detector.detect(document.getElementById('video'));if(codes.length&&codes[0].rawValue){const code=codes[0].rawValue;stopScanner();newProduct();document.getElementById('barcode').value=code;document.getElementById('name').focus();document.getElementById('scanStatus').textContent='Barcode found: '+code;return}}catch(e){}
+ if(scanLoop)requestAnimationFrame(scanFrame);
+}
+async function toggleTorch(){if(!videoTrack)return;try{torchOn=!torchOn;await videoTrack.applyConstraints({advanced:[{torch:torchOn} ]})}catch(e){document.getElementById('scanStatus').textContent='Torch is not supported by this camera.'}}
+function stopScanner(){scanLoop=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}videoTrack=null;document.getElementById('video').srcObject=null;document.getElementById('scannerPanel').classList.add('hidden')}
+render();
+</script>
+</body>
+</html>
